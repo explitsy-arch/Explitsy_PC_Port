@@ -1,128 +1,119 @@
-# VIctory on an RX 7900 XTX
+# VIctory on an RTX 5070 Ti
+
+A setup guide for running VIctory, a compatibility layer that runs an Xbox Series
+title natively on Windows from files the user supplies, on an NVIDIA GeForce
+RTX 5070 Ti (16 GB).
+
+**This repository contains no game files, code or assets.** You need your own
+copy of the game. It is not affiliated with or endorsed by the game's developer
+or publisher.
 
 ## Run the codec_d Windows build
 
-Download and extract the Windows x64 ZIP from the [private releases](https://github.com/codec-d/cool_fox/releases/latest). Open PowerShell in the extracted folder and point the launcher at your own complete Xbox dump.
+Download and extract the Windows x64 ZIP from the
+[private releases](https://github.com/codec-d/cool_fox/releases/latest). Open
+PowerShell in the extracted folder and point the launcher at your own complete
+Xbox dump.
 
 ```powershell
 $env:VICTORY_GAME_DIR = 'D:\Games\MyDump'
 .\Play-VIctory.cmd pareto-residency
 ```
 
-The launcher selects Series S and the RTX-tested residency settings. It builds its shader cache locally under `%LOCALAPPDATA%\VIctory\cache-pareto`. Set `VICTORY_CACHE_DIR` to reuse an existing cache outside the checkout. Windows x64, an AVX2 CPU, and a Direct3D 12 GPU with shader model 6.6 and mesh shader support are required.
+The launcher selects Series S and the RTX-tested residency settings. It builds
+its shader cache locally under `%LOCALAPPDATA%\VIctory\cache-pareto`. Set
+`VICTORY_CACHE_DIR` to reuse an existing cache outside the checkout.
 
-To build from this checkout, install the pinned Rust toolchain and the MSVC C++ build tools with a Windows SDK, then run `cargo build --release --locked -p victory`. The same launcher finds `target\release\victory.exe`. The sections below describe the upstream AMD fork and its separate launcher.
+Requirements: Windows x64, an AVX2 CPU, and a Direct3D 12 GPU with shader model
+6.6 and mesh shader support. The RTX 5070 Ti meets the GPU requirement.
 
-A fork of [VIctory](https://github.com/Marvisak/VIctory), a compatibility layer
-that runs an Xbox Series title natively on Windows from files the user supplies.
-This one is about **speed on AMD RDNA 3**: the world at 30 frames a second on
-one PC, without giving up the picture. It is not there yet.
+To build from this checkout, install the pinned Rust toolchain and the MSVC C++
+build tools with a Windows SDK, then run
+`cargo build --release --locked -p victory`. The same launcher finds
+`target\release\victory.exe`.
 
-**This repository contains no game files, code or assets.** You need your own
-copy of the game. It is not affiliated with or endorsed by the game's developer
-or publisher.
+## Settings used on this machine
 
-## Where it stands (2026-11-25)
+Early runs showed contour banding (flat rings in gradients). It went away with
+the three speed shortcuts turned off. The launcher sets them like this, and
+every one can be overridden from PowerShell before launch:
 
-Tested on one machine only: Windows 11, Intel i9-12900K, 64 GB RAM, Radeon
-RX 7900 XTX, 1440p, the Series X profile.
+| Variable | Shipped | Used here | Notes |
+|---|---|---|---|
+| `VICTORY_THIN` | 1 | 0 | Not documented in the README. |
+| `VICTORY_LEVELS_ON_DEMAND` | 1 | 0 | Not documented in the README. |
+| `VICTORY_TEXTURE_NO_WAIT` | 1 | 0 | Not documented in the README. |
+| `VICTORY_CACHE_DIR` | `cache-pareto` | `cache-quality` | Separate cache, so banded entries are never reused. |
 
-| | |
+Which of the three flags fixed the banding is not yet known. Turning all three
+off also seems to cost frame rate. To find out, set one back to `1` at a time
+with a fresh cache folder for each test, and note the lowest fps and where the
+rings return.
+
+```powershell
+$env:VICTORY_GAME_DIR = 'D:\Games\MyDump'
+$env:VICTORY_CACHE_DIR = "$env:LOCALAPPDATA\VIctory\cache-test"
+$env:VICTORY_THIN = '0'
+$env:VICTORY_LEVELS_ON_DEMAND = '1'
+$env:VICTORY_TEXTURE_NO_WAIT = '1'
+.\Play-VIctory.cmd pareto-residency
+```
+
+Variables set in PowerShell last only in that window.
+
+## NVIDIA settings worth checking
+
+These are general tips and have not been measured with this build.
+
+- Update to a current Game Ready or Studio driver. Mesh shader and SM 6.6
+  paths are driver-sensitive, and a new driver means a slow first run while
+  pipelines rebuild.
+- NVIDIA Control Panel > Manage 3D settings > Power management mode: Prefer
+  maximum performance.
+- NVIDIA Control Panel > Shader Cache Size: raise it, or set it to unlimited.
+- Windows Settings > System > Display > Graphics: set the runner to High
+  performance. Turn off HDR and Auto HDR when testing colors.
+- Close overlays (Steam, Discord, GeForce overlay, Afterburner/RTSS, recorders)
+  while testing. They hook the swapchain and take VRAM.
+- The card has 16 GB of VRAM. Heavy scenes with lots of textures may push it,
+  so close other GPU-heavy programs.
+- The first run after a new driver or a new build stutters while pipelines are
+  made. Keep one persistent cache folder and do not delete it between runs.
+
+## Where it stands (2026-11-26)
+
+Reported from one machine: Windows, RTX 5070 Ti, codec_d build. These are
+observations, not benchmarks.
+
+| Scene | Frame time | FPS | Draws/frame |
+|---|---|---|---|
+| Prison bunk room, cold cache | 240 ms | 4 | 5517 |
+| Prison hallway, cache warming | 48.5 ms | 21 | 4548 |
+| Close-up cutscene | 33.3 ms | 30 (likely a cap) | 1657 |
+| Some scenes with the quality flags off | not measured | dips to about 6 | not measured |
+
+Known issues seen on this machine:
+
+- Contour banding, washed color, purple speckle and black holes with bright
+  halos appeared with the shipped speed flags. Banding was fixed by the
+  quality settings above. The other artifacts have not been retested one by one.
+- Pale blue rectangles and blocky white patches still appear in some frames,
+  for example in the sky and on clothing. This looks like tiles or texture
+  blocks that have not loaded or decoded properly.
+- Random dips to about 6 fps. It is not yet known whether they are cache
+  warm-up, texture waiting, or VRAM pressure.
+
+## Reference: results on an AMD card
+
+The upstream AMD fork's author measured on a Radeon RX 7900 XTX (24 GB) with an
+Intel i9-12900K and 64 GB of RAM at 1440p, in November 2026. They are included
+for scale only. They do not predict RTX 5070 Ti performance.
+
+| Scene | Frame time |
 |---|---|
 | Menus, videos, loading screens | 30 fps |
-| Prologue, indoors | 50-75 ms a frame (13-20 fps) |
+| Prologue, indoors | 50-75 ms (13-20 fps) |
 | First mission with the boat | 46-53 ms (19-22 fps) |
-| Street chase with many cars and people | 100-165 ms (6-10 fps), single frames far longer |
+| Street chase, many cars and people | 100-165 ms (6-10 fps) |
 | Outdoors on foot, the camp | 60-90 ms |
-| Flying | 42-57 ms |
-| Longest session so far | 41 minutes, no crash |
-| Memory | 40-46 GB of private memory: **64 GB of RAM recommended** |
-
-It started at 280 ms a frame in the same scenes two days earlier.
-
-What is known to be wrong:
-
-- Trees, plants and far buildings flicker outdoors in some places.
-- Rooms with little direct light are too dark without `-RayTracing`.
-- Textures of what just came into view appear late while the title streams.
-- The first run with a new driver or a new build stutters while the driver makes
-  pipelines (`victory warm` makes them ahead).
-- Recording a frame in the world makes the title's own watchdog end it.
-
-## How to run it
-
-You need Windows 10/11 x64, a CPU with AVX2, a Direct3D 12 GPU with shader
-model 6.6 and mesh shaders, Rust (the toolchain is pinned), the MSVC build
-tools, and your own dump of the title.
-
-```powershell
-git clone https://github.com/avatarmanz/VIctory-7900XTX
-cd VIctory-7900XTX
-copy victory.example.toml victory.toml      # then set your paths, outside this folder
-cargo build --locked --profile diag -p victory --features diagnostics
-scripts\play.ps1 -Exe <path of your copy's executable>
-```
-
-`scripts\play.ps1 -Safe` leaves out the newest, faster ways; try it first when
-something is wrong. `-RayTracing` turns the title's ray-traced indirect light on.
-
-Before the first run, ahead of time (both can be stopped and go on later):
-
-```powershell
-target\diag\victory.exe shaders <the shader archives>   # every shader translated, minutes
-target\diag\victory.exe warm --used                     # pipelines earlier runs drew with, for a new driver or build
-```
-
-Commands, debugging switches and upstream's own description:
-[docs/README-fxceless.md](docs/README-fxceless.md). Every `VICTORY_...` switch is
-described in a comment where it is read.
-
-## What is different here
-
-In short; the reasons and the measurements are in [docs/findings.md](docs/findings.md).
-
-- **List calls are written down, not carried out, on the title's threads**
-  (`VICTORY_THIN`): eight threads of ours translate them.
-- **Submissions are prepared by a thread of ours and joined**
-  (`VICTORY_ASYNC_SUBMIT`, `VICTORY_JOIN_PARTS`), with what can be spread over
-  threads spread: refreshes, compares (AVX2), descriptor records, landings.
-- **What shaders wrote comes back beside the write guards**, by the dwords that
-  changed, on a thread of its own (`VICTORY_RELAY`, `VICTORY_LAND`).
-- **Buffer fills that need bytes still on the card are done on the card**
-  (`VICTORY_CARD_STEPS`) instead of waiting for it.
-- **The title's writes are caught more cheaply**: one view opened at a fault,
-  blocks that rest, places in the title's code that look before they write.
-- **Textures go up on a copy queue of their own** and a slot shows one only after
-  its upload ran, which also ended a device loss that came every 15 minutes or so.
-- **Boats float**: textures that shaders write and the title's CPU reads go back
-  to title memory (from fxceless and Geckomacabre, on by default here).
-- **Frame record and replay** with per-pass times and shader variants compared
-  turn by turn ([docs/replay.md](docs/replay.md)).
-
-## Credits
-
-This is a tree of other people's work with more on top. The history is kept, and
-commits taken from elsewhere name the commit and its author.
-
-- **[VIctory](https://github.com/Marvisak/VIctory)** by Marvisak and its
-  contributors: the loader, the runtime services, the Direct3D 12 back end and
-  the shader recompiler.
-- **[fxceless/victory-fork](https://github.com/fxceless/victory-fork)**: the fork
-  this one started from, and the people whose pull requests it carries.
-- **[DexNom/VIctory](https://github.com/DexNom/VIctory)**: ray tracing fixes,
-  cube gradients, sparse textures.
-- **[Belobug/VIctory-Belobug-AMD](https://github.com/Belobug/VIctory-Belobug-AMD)**:
-  the ambient light idea, pipeline workers, and work by romainhedouin.
-- **[FQY55kai/ZJOU-VICTORY](https://github.com/FQY55kai/ZJOU-VICTORY)**.
-- **[myokex/victory-amd](https://github.com/myokex/victory-amd)**: the guard over
-  every view of a page (with Spexivus, joroyt and tightfall), and Joshua Odom's
-  reads into title memory.
-- **Geckomacabre** and **cxy0072019-sketch**: the texture read-back.
-- **[XCL](https://github.com/ivall/xcl)** (GPL-2.0-only) was read for how the same
-  title behaves under another layer; no code of it is here.
-- This fork's changes were made with [Claude Code](https://claude.com/claude-code).
-
-## License
-
-GPL-3.0-or-later, as VIctory. See [LICENSE](LICENSE); the one file that is not
-covered is named in [docs/asset-policy.md](docs/asset-policy.md).
+|
