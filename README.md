@@ -11,7 +11,7 @@ or publisher.
 ## Run the codec_d Windows build
 
 Download and extract the Windows x64 ZIP from the
-[private releases](https://github.com/codec-d/cool_fox/releases/latest). Open
+[private releases](). Open
 PowerShell in the extracted folder and point the launcher at your own complete
 Xbox dump.
 
